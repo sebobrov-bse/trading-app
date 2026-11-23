@@ -173,12 +173,13 @@ class BaseStrategy(bt.Strategy):
         self._breakeven_done = False
         self._trailing_on = False
 
-        # Entry.
+        # Entry. Pass size explicitly so Backtrader does NOT apply its sizer
+        # on top of our risk-based size (would double-size the position).
         self._pending_order_kind = "entry"
         if direction == "long":
-            self.order = self.buy()
+            self.order = self.buy(size=size)
         else:
-            self.order = self.sell()
+            self.order = self.sell(size=size)
 
     def safe_close(self) -> None:
         """Cancel all outstanding orders and close the current position."""
