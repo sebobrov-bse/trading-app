@@ -60,3 +60,4 @@ Desktop.ini
 # Local notes / docs
 *.txt
 !requirements.txt
+data/*.csv
