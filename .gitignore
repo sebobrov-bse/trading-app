@@ -63,3 +63,6 @@ Desktop.ini
 data/*.csv
 
 data/grid_*.csv
+
+*.db-shm
+*.db-wal
