@@ -396,12 +396,27 @@ def run_backtest(request: BacktestRequest) -> BacktestResult:
             return _empty_result(request, params)
 
         cerebro.adddata(df_to_bt_feed(df_m1), name="m1")
-        cerebro.resampledata(
-            cerebro.datas[0],
-            timeframe=bt.TimeFrame.Minutes,
-            compression=5,
-            name="m5",
+        # For gerchik strategies: resample M1 to `request.timeframe` minutes
+        # Read pre-resampled M5/M15/H1 from candles_agg (fast).
+        # Fallback: if candles_agg is empty, resample M1 on the fly.
+        compression = request.timeframe
+        df_agg = repo.get_dataframe(
+            symbol=request.symbol,
+            timeframe=compression,
+            start=request.start,
+            end=request.end,
         )
+        if df_agg is not None and not df_agg.empty:
+            cerebro.adddata(df_to_bt_feed(df_agg), name="m5")
+        else:
+            # Fallback: on-the-fly resample from M1.
+            cerebro.resampledata(
+                cerebro.datas[0],
+                timeframe=bt.TimeFrame.Minutes,
+                compression=compression,
+                name="m5",
+            )
+        strategy_kwargs["compression"] = compression
         cerebro.adddata(df_to_bt_feed(df_d1), name="d1")
 
         with SessionLocal() as db:

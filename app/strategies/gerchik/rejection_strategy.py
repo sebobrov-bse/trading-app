@@ -57,6 +57,7 @@ class GerchikRejection(BaseStrategy):
         ("system_config", None),
         ("max_m5_lookback", 20),
         ("allowed_energy", ("distribution", "neutral")),
+        ("compression", 5),  # M5=5, M15=15, H1=60
     )
 
     def __init__(self) -> None:
@@ -155,7 +156,8 @@ class GerchikRejection(BaseStrategy):
         self.strong_levels = [
             r
             for r in day.rows
-            if r.energy.value in self.p.allowed_energy and day_low <= r.level_price <= day_high
+            if r.energy.value in self.p.allowed_energy
+            and day_low <= r.level_price <= day_high
         ]
 
     # ------------------------------------------------------------------
@@ -282,7 +284,7 @@ class GerchikRejection(BaseStrategy):
         notation relative to current M5 N).
         """
         bpu2_dt = self.m5_data.datetime.datetime(-1)
-        m5_start = bpu2_dt - timedelta(minutes=5)
+        m5_start = bpu2_dt - timedelta(minutes=self.p.compression)
 
         # Collect M1 bars INSIDE the БПУ2 M5.
         # Backtrader: [0] = current (newest), [-1] = previous, ...
@@ -337,7 +339,9 @@ class GerchikRejection(BaseStrategy):
             self.log(f"MODEL_BROKEN {pat.direction} level={pat.level:.2f}")
         else:
             self.counters["not_filled"] += 1
-            self.log(f"NOT_FILLED {pat.direction} level={pat.level:.2f} m1_bars={len(m1_bars)}")
+            self.log(
+                f"NOT_FILLED {pat.direction} level={pat.level:.2f} m1_bars={len(m1_bars)}"
+            )
         # Cooldown: after a pattern attempt, wait 30 min before retrying.
         self._cooldown_until = bpu2_dt + timedelta(minutes=30)
 

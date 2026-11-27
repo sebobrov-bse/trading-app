@@ -11,17 +11,18 @@ from app.config import settings
 engine = create_engine(
     settings.database_url,
     echo=settings.debug,
-    connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {},
+    connect_args={"check_same_thread": False, "timeout": 60},
 )
 
 from sqlalchemy import event
 
 
 @event.listens_for(engine, "connect")
-def _enable_sqlite_fk(dbapi_conn, connection_record):
-    """Enable ON DELETE CASCADE for SQLite (off by default)."""
+def _on_connect_pragmas(dbapi_conn, connection_record):
     cursor = dbapi_conn.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.execute("PRAGMA journal_mode=WAL")  # concurrent readers
+    cursor.execute("PRAGMA synchronous=NORMAL")  # faster writes, safe with WAL
     cursor.close()
 
 

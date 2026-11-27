@@ -61,3 +61,5 @@ Desktop.ini
 *.txt
 !requirements.txt
 data/*.csv
+
+data/grid_*.csv

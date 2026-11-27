@@ -23,9 +23,15 @@ class CandleRepository:
         """Return candles as a DataFrame indexed by timestamp.
 
         Columns: open, high, low, close, volume.
-        Numeric columns cast to float — Backtrader expects floats,
-        SQLite returns Decimal for Numeric columns.
+        Numeric columns cast to float — Backtrader expects floats.
+
+        For timeframe in (5, 15, 60): read from candles_agg
+        (pre-resampled M5/M15/H1, much faster than on-the-fly).
+        For timeframe in (1, 24): read from candles (M1 base / D1 context).
         """
+        if timeframe in (5, 15, 60):
+            return self._get_agg(symbol, timeframe, start, end)
+
         with SessionLocal() as db:
             stmt = select(Candle).where(
                 Candle.symbol == symbol,
@@ -43,6 +49,47 @@ class CandleRepository:
 
         if not rows:
             return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+
+        df = pd.DataFrame(
+            {
+                "datetime": [r.timestamp for r in rows],
+                "open": [float(r.open) for r in rows],
+                "high": [float(r.high) for r in rows],
+                "low": [float(r.low) for r in rows],
+                "close": [float(r.close) for r in rows],
+                "volume": [int(r.volume) for r in rows],
+            }
+        )
+        df.set_index("datetime", inplace=True)
+        df.index = pd.to_datetime(df.index)
+        return df
+
+    def _get_agg(
+        self,
+        symbol: str,
+        timeframe: int,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> pd.DataFrame:
+        """Return resampled candles (M5/M15/H1) from candles_agg."""
+        from app.models.candle_agg import CandleAgg
+
+        with SessionLocal() as db:
+            stmt = select(CandleAgg).where(
+                CandleAgg.symbol == symbol,
+                CandleAgg.timeframe == timeframe,
+            )
+            if start is not None:
+                stmt = stmt.where(CandleAgg.timestamp >= start)
+            if end is not None:
+                stmt = stmt.where(CandleAgg.timestamp <= end)
+            stmt = stmt.order_by(CandleAgg.timestamp.asc())
+            rows = db.execute(stmt).scalars().all()
+
+        if not rows:
+            return pd.DataFrame(
+                columns=["open", "high", "low", "close", "volume"],
+            )
 
         df = pd.DataFrame(
             {

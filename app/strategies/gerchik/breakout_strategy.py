@@ -62,6 +62,7 @@ class GerchikBreakout(BaseStrategy):
         ("levels_cache", None),
         ("system_config", None),
         ("allowed_energy", ("accumulation", "compression")),
+        ("compression", 5),
     )
 
     def __init__(self) -> None:
@@ -337,7 +338,7 @@ class GerchikBreakout(BaseStrategy):
         if len(self.m5_data) < 2:
             return []
         bpu2_dt = self.m5_data.datetime.datetime(-1)
-        m5_start = bpu2_dt - timedelta(minutes=5)
+        m5_start = bpu2_dt - timedelta(minutes=self.p.compression)
 
         m1_bars: list[dict] = []
         for i in range(len(self.m1_data)):
