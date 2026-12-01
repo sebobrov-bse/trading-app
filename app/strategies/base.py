@@ -70,7 +70,9 @@ class BaseStrategy(bt.Strategy):
             else:
                 cfg = RiskConfig()
         self.risk_config: RiskConfig = cfg
-        self.risk: RiskManager | None = RiskManager(self, cfg) if cfg.use_risk_management else None
+        self.risk: RiskManager | None = (
+            RiskManager(self, cfg) if cfg.use_risk_management else None
+        )
 
         # Pre-warm ATR so it's ready when the first signal fires.
         # Lazy creation inside RiskManager._get_atr() would only start
@@ -195,7 +197,10 @@ class BaseStrategy(bt.Strategy):
         self._stop_price = None
         self._tp_price = None
 
-        if self.position.size > 0:
+        # BUG FIX (S.2e.3a): `> 0` was wrong for SHORTS (size < 0).
+        # Backtrader's Position.__bool__ = (size != 0), so `if self.position:`
+        # is correct for both sides.
+        if self.position:
             self._pending_order_kind = "exit"
             self.order = self.close()
 
@@ -207,7 +212,9 @@ class BaseStrategy(bt.Strategy):
         """Place a stop-loss order for a long or short position."""
         if size <= 0:
             return
-        if self._direction == "long" or (self._direction is None and self.position.size > 0):
+        if self._direction == "long" or (
+            self._direction is None and self.position.size > 0
+        ):
             self._stop_order = self.sell(size=size, exectype=bt.Order.Stop, price=price)
         else:
             self._stop_order = self.buy(size=size, exectype=bt.Order.Stop, price=price)
@@ -217,7 +224,9 @@ class BaseStrategy(bt.Strategy):
         """Place a take-profit limit order."""
         if size <= 0:
             return
-        if self._direction == "long" or (self._direction is None and self.position.size > 0):
+        if self._direction == "long" or (
+            self._direction is None and self.position.size > 0
+        ):
             self._tp_order = self.sell(size=size, exectype=bt.Order.Limit, price=price)
         else:
             self._tp_order = self.buy(size=size, exectype=bt.Order.Limit, price=price)
@@ -491,7 +500,9 @@ class BaseStrategy(bt.Strategy):
         self._last_entry = None
         self._last_exit = None
         self._entry_price = None
-        self._stop_price = None  # _pending_order_kind will be reset in notify_order on Completed.
+        self._stop_price = (
+            None  # _pending_order_kind will be reset in notify_order on Completed.
+        )
         self._tp_price = None
         self._direction = None
         self._initial_risk_per_unit = 0.0

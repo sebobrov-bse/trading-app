@@ -123,7 +123,9 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             try:
                 out["system_config"] = GerchikConfig(**overrides)
             except Exception as exc:
-                raise ValueError(f"Invalid gerchik_rejection config override: {exc}") from exc
+                raise ValueError(
+                    f"Invalid gerchik_rejection config override: {exc}"
+                ) from exc
         return out
     if strategy_name == "gerchik_breakout":
         from app.strategies.gerchik.config import GerchikConfig
@@ -154,7 +156,9 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             try:
                 out["system_config"] = GerchikConfig(**overrides)
             except Exception as exc:
-                raise ValueError(f"Invalid gerchik_breakout config override: {exc}") from exc
+                raise ValueError(
+                    f"Invalid gerchik_breakout config override: {exc}"
+                ) from exc
         return out
 
     if strategy_name == "gerchik_false_breakout":
@@ -188,7 +192,9 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             try:
                 out["system_config"] = GerchikConfig(**overrides)
             except Exception as exc:
-                raise ValueError(f"Invalid gerchik_false_breakout config override: {exc}") from exc
+                raise ValueError(
+                    f"Invalid gerchik_false_breakout config override: {exc}"
+                ) from exc
         return out
 
     return dict(params)
@@ -479,7 +485,9 @@ def run_backtest(request: BacktestRequest) -> BacktestResult:
     cerebro.addobserver(bt.observers.Value)
     cerebro.addanalyzer(bt.analyzers.TradeAnalyzer, _name="trades")
     cerebro.addanalyzer(bt.analyzers.DrawDown, _name="dd")
-    cerebro.addanalyzer(bt.analyzers.TimeReturn, _name="returns", timeframe=bt.TimeFrame.Days)
+    cerebro.addanalyzer(
+        bt.analyzers.TimeReturn, _name="returns", timeframe=bt.TimeFrame.Days
+    )
     cerebro.addanalyzer(
         bt.analyzers.SharpeRatio,
         _name="sharpe",
@@ -494,6 +502,25 @@ def run_backtest(request: BacktestRequest) -> BacktestResult:
     final_value = cerebro.broker.getvalue()
 
     strat = results[0]
+
+    # Layer 2: if position is still open at run end (close-order rejected/
+    # not filled/_closing stuck), exclude unrealized P&L from final_value.
+    # Otherwise bt.pnl includes mark-to-market of an OPEN position while
+    # trade_log has only CLOSED trades -> "phantom" (S.2e.2, id=116 +5140).
+    if strat.position.size != 0:
+        last_price = float(strat.data.close[0])
+        unrealized = (last_price - strat.position.price) * strat.position.size
+        logger.warning(
+            "open position at run end: %s size=%d entry=%.4f last=%.4f "
+            "unrealized=%.2f -> excluded from final_value",
+            getattr(strat.data, "_name", "?"),
+            strat.position.size,
+            strat.position.price,
+            last_price,
+            unrealized,
+        )
+        final_value -= unrealized
+
     ta = strat.analyzers.trades.get_analysis()
     dd = strat.analyzers.dd.get_analysis()
     returns_an = strat.analyzers.returns.get_analysis()
@@ -606,7 +633,9 @@ def compare_backtests(ids: list[int]) -> CompareResponse:
     # Group equity by backtest_id (in Python).
     equity_by_bt: dict[int, list[EquityPoint]] = {i: [] for i in ids}
     for e in equity_rows:
-        equity_by_bt[e.backtest_id].append(EquityPoint(timestamp=e.timestamp, value=float(e.value)))
+        equity_by_bt[e.backtest_id].append(
+            EquityPoint(timestamp=e.timestamp, value=float(e.value))
+        )
 
     # Preserve the order the user asked for.
     by_id = {r.id: r for r in rows}
