@@ -98,6 +98,15 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
         from app.strategies.gerchik.config import GerchikConfig
 
         out: dict = {}
+        # Pass through pre-built system_config (e.g., RELAXED_OVERRIDES
+        # from grid --profile relaxed). Must come BEFORE whitelist rebuild
+        # so an explicit config wins over individual key overrides.
+        if "system_config" in params and params["system_config"] is not None:
+            sc = params["system_config"]
+            if isinstance(sc, GerchikConfig):
+                out["system_config"] = sc
+            elif isinstance(sc, dict):
+                out["system_config"] = GerchikConfig(**sc)
         if "max_m5_lookback" in params:
             out["max_m5_lookback"] = int(params["max_m5_lookback"])
         if "allowed_energy" in params:
@@ -123,14 +132,19 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             try:
                 out["system_config"] = GerchikConfig(**overrides)
             except Exception as exc:
-                raise ValueError(
-                    f"Invalid gerchik_rejection config override: {exc}"
-                ) from exc
+                raise ValueError(f"Invalid gerchik_rejection config override: {exc}") from exc
         return out
     if strategy_name == "gerchik_breakout":
         from app.strategies.gerchik.config import GerchikConfig
 
         out: dict = {}
+        # Pass through pre-built system_config (RELAXED_OVERRIDES).
+        if "system_config" in params and params["system_config"] is not None:
+            sc = params["system_config"]
+            if isinstance(sc, GerchikConfig):
+                out["system_config"] = sc
+            elif isinstance(sc, dict):
+                out["system_config"] = GerchikConfig(**sc)
         if "allowed_energy" in params:
             ae = params["allowed_energy"]
             if isinstance(ae, (list, tuple)) and ae:
@@ -156,15 +170,20 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             try:
                 out["system_config"] = GerchikConfig(**overrides)
             except Exception as exc:
-                raise ValueError(
-                    f"Invalid gerchik_breakout config override: {exc}"
-                ) from exc
+                raise ValueError(f"Invalid gerchik_breakout config override: {exc}") from exc
         return out
 
     if strategy_name == "gerchik_false_breakout":
         from app.strategies.gerchik.config import GerchikConfig
 
         out: dict = {}
+        # Pass through pre-built system_config (RELAXED_OVERRIDES).
+        if "system_config" in params and params["system_config"] is not None:
+            sc = params["system_config"]
+            if isinstance(sc, GerchikConfig):
+                out["system_config"] = sc
+            elif isinstance(sc, dict):
+                out["system_config"] = GerchikConfig(**sc)
         if "allowed_energy" in params:
             ae = params["allowed_energy"]
             if isinstance(ae, (list, tuple)) and ae:
@@ -192,9 +211,7 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             try:
                 out["system_config"] = GerchikConfig(**overrides)
             except Exception as exc:
-                raise ValueError(
-                    f"Invalid gerchik_false_breakout config override: {exc}"
-                ) from exc
+                raise ValueError(f"Invalid gerchik_false_breakout config override: {exc}") from exc
         return out
 
     return dict(params)
@@ -485,9 +502,7 @@ def run_backtest(request: BacktestRequest) -> BacktestResult:
     cerebro.addobserver(bt.observers.Value)
     cerebro.addanalyzer(bt.analyzers.TradeAnalyzer, _name="trades")
     cerebro.addanalyzer(bt.analyzers.DrawDown, _name="dd")
-    cerebro.addanalyzer(
-        bt.analyzers.TimeReturn, _name="returns", timeframe=bt.TimeFrame.Days
-    )
+    cerebro.addanalyzer(bt.analyzers.TimeReturn, _name="returns", timeframe=bt.TimeFrame.Days)
     cerebro.addanalyzer(
         bt.analyzers.SharpeRatio,
         _name="sharpe",
@@ -633,9 +648,7 @@ def compare_backtests(ids: list[int]) -> CompareResponse:
     # Group equity by backtest_id (in Python).
     equity_by_bt: dict[int, list[EquityPoint]] = {i: [] for i in ids}
     for e in equity_rows:
-        equity_by_bt[e.backtest_id].append(
-            EquityPoint(timestamp=e.timestamp, value=float(e.value))
-        )
+        equity_by_bt[e.backtest_id].append(EquityPoint(timestamp=e.timestamp, value=float(e.value)))
 
     # Preserve the order the user asked for.
     by_id = {r.id: r for r in rows}

@@ -84,6 +84,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="data/grid_gerchik_baseline.csv",
     )
     p.add_argument(
+        "--profile",
+        choices=["baseline", "relaxed"],
+        default="baseline",
+        help="baseline: default GerchikConfig; relaxed: loosened filters",
+    )
+    p.add_argument(
         "--log-level",
         default="WARNING",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -97,18 +103,28 @@ def _run_one(
     timeframe: int,
     start: date,
     end: date,
+    profile: str = "baseline",
 ) -> dict:
     """Run one backtest. Returns enriched row dict."""
+    from app.strategies.gerchik.config import GerchikConfig
+    from app.strategies.gerchik.relaxed_config import RELAXED_OVERRIDES
+
     strategy = PATTERN_MAP[pattern_short]
     t0 = time.time()
     try:
+        # Build params: relaxed profile overrides via system_config.
+        if profile == "relaxed":
+            params = {"system_config": GerchikConfig(**RELAXED_OVERRIDES)}
+        else:
+            params = {}  # defaults from strategy
+
         request = BacktestRequest(
             symbol=ticker,
             timeframe=timeframe,
             start=start,
             end=end,
             strategy=strategy,
-            params={},  # defaults from strategy
+            params=params,
             cash=100_000.0,
             commission=0.0004,
         )
@@ -166,7 +182,7 @@ def _enrich(row: dict) -> dict:
         return row
 
     trades = row.get("trades", 0) or 0
-    wr = (row.get("win_rate", 0) or 0) / 100.0
+    wr = row.get("win_rate", 0) or 0  # already a fraction (0..1)
     avg_win = row.get("avg_win", 0) or 0
     avg_loss = abs(row.get("avg_loss", 0) or 0)
 
@@ -190,11 +206,11 @@ def _enrich(row: dict) -> dict:
 
 def _run_ticker_worker(args_tuple):
     """Worker: run all (pattern, TF) combos for one ticker."""
-    ticker, patterns, timeframes, start, end = args_tuple
+    ticker, patterns, timeframes, start, end, profile = args_tuple
     results = []
     for pattern in patterns:
         for tf in timeframes:
-            row = _run_one(ticker, pattern, tf, start, end)
+            row = _run_one(ticker, pattern, tf, start, end, profile)
             results.append(_enrich(row))
     return results
 
@@ -282,17 +298,21 @@ def main() -> None:
 
     # Smoke test: check that candles_agg has data for these TFs.
     # (We don't strictly need this, but early error is better.)
+
     print(f"\n=== Gerchik Baseline Grid ===")
     print(f"Tickers:    {len(args.tickers)} ({', '.join(args.tickers)})")
     print(f"Timeframes: {args.timeframes}")
     print(f"Patterns:   {patterns}")
     print(f"Period:     {args.start} .. {args.end}")
+    print(f"Profile:    {args.profile}")
     print(f"Workers:    {args.workers}")
     print(f"Output:     {args.output}")
     print()
 
     # Prepare tasks.
-    tasks = [(t, patterns, args.timeframes, args.start, args.end) for t in args.tickers]
+    tasks = [
+        (t, patterns, args.timeframes, args.start, args.end, args.profile) for t in args.tickers
+    ]
 
     # Run in parallel.
     t_start = time.time()
