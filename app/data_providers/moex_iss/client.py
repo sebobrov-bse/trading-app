@@ -14,6 +14,26 @@ from app.data_providers.moex_iss.futures import (
     FuturesContract,
 )
 
+import os
+
+
+def _httpx_verify() -> str | bool:
+    """SSL verify policy for MOEX ISS client.
+
+    Priority:
+      1. MOEX_INSECURE=1  -> False (local workaround for SSL MITM;
+                                    never commit this env var)
+      2. MOEX_CA_BUNDLE   -> path to custom CA bundle (certifi + MITM root)
+      3. default          -> True (system certifi)
+    """
+    if os.environ.get("MOEX_INSECURE") == "1":
+        return False
+    bundle = os.environ.get("MOEX_CA_BUNDLE")
+    if bundle and os.path.exists(bundle):
+        return bundle
+    return True
+
+
 BASE_URL = "https://iss.moex.com/iss"
 
 # Supported timeframes (minutes per candle). Same values as MOEX intervals.
@@ -130,7 +150,7 @@ class MoexIssProvider(MarketDataProvider):
         all_candles: list[Candle] = []
         offset = 0
 
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with httpx.AsyncClient(timeout=self._timeout, verify=_httpx_verify()) as client:
             while True:
                 params = {
                     "from": start.isoformat(),
@@ -166,7 +186,7 @@ class MoexIssProvider(MarketDataProvider):
         url = f"{self._base_url}/engines/futures/markets/forts/securities.json"
         params = {"iss.meta": "off"}
 
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with httpx.AsyncClient(timeout=self._timeout, verify=_httpx_verify()) as client:
             payload = await self._fetch_with_retry(client, url, params)
 
         block = payload.get("securities") or {}
@@ -231,7 +251,7 @@ class MoexIssProvider(MarketDataProvider):
         all_candles: list[Candle] = []
         offset = 0
 
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with httpx.AsyncClient(timeout=self._timeout, verify=_httpx_verify()) as client:
             while True:
                 params = {
                     "from": start.isoformat(),
