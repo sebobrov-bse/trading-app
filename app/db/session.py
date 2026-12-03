@@ -23,6 +23,7 @@ def _on_connect_pragmas(dbapi_conn, connection_record):
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.execute("PRAGMA journal_mode=WAL")  # concurrent readers
     cursor.execute("PRAGMA synchronous=NORMAL")  # faster writes, safe with WAL
+    cursor.execute("PRAGMA busy_timeout=5000")  # 5s wait on lock before failing
     cursor.close()
 
 
