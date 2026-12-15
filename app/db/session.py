@@ -11,7 +11,7 @@ from app.config import settings
 engine = create_engine(
     settings.database_url,
     echo=settings.debug,
-    connect_args={"check_same_thread": False, "timeout": 60},
+    connect_args={"check_same_thread": False},  # timeout — только через PRAGMA
 )
 
 from sqlalchemy import event
@@ -23,7 +23,7 @@ def _on_connect_pragmas(dbapi_conn, connection_record):
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.execute("PRAGMA journal_mode=WAL")  # concurrent readers
     cursor.execute("PRAGMA synchronous=NORMAL")  # faster writes, safe with WAL
-    cursor.execute("PRAGMA busy_timeout=5000")  # 5s wait on lock before failing
+    cursor.execute("PRAGMA busy_timeout=30000")  # 5s wait on lock before failing
     cursor.close()
 
 

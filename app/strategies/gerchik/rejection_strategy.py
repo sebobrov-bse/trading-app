@@ -43,7 +43,7 @@ class GerchikRejection(BaseStrategy):
     # ---- Metadata ----
     name = "gerchik_rejection"
     display_name = "Герчик: Отбой от уровня"
-    description = "БСУ/БПУ1/БПУ2 + strict M1-тайминг + энергия DISTRIBUTION"
+    description = "БСУ/БПУ1/БПУ2 + strict M1-тайминг + энергия DISTRIBUTION (NEUTRAL запрещён)"
     tags = ["gerchik", "rejection", "mean_reversion", "intraday"]
     intraday_only = True
     direction = {"long": True, "short": True}
@@ -56,7 +56,7 @@ class GerchikRejection(BaseStrategy):
         ("levels_cache", None),
         ("system_config", None),
         ("max_m5_lookback", 20),
-        ("allowed_energy", ("distribution", "neutral")),
+        ("allowed_energy", ("distribution",)),
         ("compression", 5),  # M5=5, M15=15, H1=60
     )
 
@@ -156,8 +156,7 @@ class GerchikRejection(BaseStrategy):
         self.strong_levels = [
             r
             for r in day.rows
-            if r.energy.value in self.p.allowed_energy
-            and day_low <= r.level_price <= day_high
+            if r.energy.value in self.p.allowed_energy and day_low <= r.level_price <= day_high
         ]
 
     # ------------------------------------------------------------------
@@ -224,6 +223,8 @@ class GerchikRejection(BaseStrategy):
                 direction,
                 level_prices,
                 self.cfg,
+                bcu_bar_index=getattr(row, "bcu_bar_index", None),
+                bcu_range=getattr(row, "bcu_range", None),
             )
             if pat is None:
                 continue
@@ -339,9 +340,7 @@ class GerchikRejection(BaseStrategy):
             self.log(f"MODEL_BROKEN {pat.direction} level={pat.level:.2f}")
         else:
             self.counters["not_filled"] += 1
-            self.log(
-                f"NOT_FILLED {pat.direction} level={pat.level:.2f} m1_bars={len(m1_bars)}"
-            )
+            self.log(f"NOT_FILLED {pat.direction} level={pat.level:.2f} m1_bars={len(m1_bars)}")
         # Cooldown: after a pattern attempt, wait 30 min before retrying.
         self._cooldown_until = bpu2_dt + timedelta(minutes=30)
 

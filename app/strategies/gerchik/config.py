@@ -86,6 +86,10 @@ class GerchikConfig(BaseModel):
     # Допуск касания БПУ1: max(ticks*tick_size, pct*level). Защищает
     # от scale-зависимости: на SBER 1 тик=0.01₽, на GAZP — тоже.
     tolerance_bpu1_ticks: int = Field(default=2, ge=0, le=20)
+    # Мягкий фильтр БСУ (v1): если True — rejection пропускает уровни
+    # без bcu_bar_index. Дефолт False (старое поведение), включаем
+    # в relaxed_config.py и после регрессии — в базовом конфиге.
+    require_bcu: bool = Field(default=False)
     tolerance_bpu1_pct: float = Field(default=0.0002, gt=0, lt=0.01)
     tick_size: float = Field(default=0.01, gt=0)
 
@@ -160,7 +164,7 @@ class GerchikConfig(BaseModel):
     fb_min_close_depth: float = Field(default=0.0, ge=0)
 
     # Следующий бар не обновил экстремум пробойного — подтверждение «нет импульса».
-    fb_require_next_bar_no_extreme: bool = Field(default=True)
+    fb_require_next_bar_no_extreme: bool = Field(default=False)
 
     # Stop-ордер: max(ticks*tick_size, pct*level) за уровнем (в сторону разворота).
     fb_stop_order_offset_ticks: int = Field(default=2, ge=0, le=20)

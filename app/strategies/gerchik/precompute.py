@@ -20,7 +20,7 @@ candidate per (day, strong level).
 import logging
 import math
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
@@ -59,6 +59,9 @@ class PrecomputedLevelRow:
     path_ratio: float
     atr: float
     prev_close: float
+    bcu_bar_index: int | None = None
+    bcu_datetime: datetime | None = None
+    bcu_range: float | None = None
 
 
 @dataclass
@@ -168,6 +171,9 @@ def precompute_gerchik(
                     path_ratio=path_ratio,
                     atr=atr,
                     prev_close=prev_close,
+                    bcu_bar_index=lv.bcu_bar_index,
+                    bcu_datetime=lv.bcu_datetime,
+                    bcu_range=lv.bcu_range,
                 )
             )
 
@@ -225,6 +231,9 @@ def save_to_db(session: Session, days: list[PrecomputedDay]) -> int:
                     path_ratio=r.path_ratio,
                     atr=r.atr,
                     prev_close=r.prev_close,
+                    bcu_bar_index=r.bcu_bar_index,  # NEW
+                    bcu_datetime=r.bcu_datetime,  # NEW
+                    bcu_range=r.bcu_range,  # NEW
                 )
             )
             inserted += 1

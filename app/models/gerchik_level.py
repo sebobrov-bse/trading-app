@@ -64,6 +64,9 @@ class GerchikLevel(Base):
     path_ratio: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
     atr: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
     prev_close: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    bcu_bar_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    bcu_datetime: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    bcu_range: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,

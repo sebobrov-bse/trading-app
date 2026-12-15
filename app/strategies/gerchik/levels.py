@@ -7,7 +7,7 @@ no DB. Testable in isolation.
 """
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
@@ -49,6 +49,9 @@ class Level:
     is_higher_tf_match: bool = False
     created_date: Optional[date] = None
     last_touch_date: Optional[date] = None
+    bcu_bar_index: Optional[int] = None
+    bcu_datetime: Optional[datetime] = None
+    bcu_range: Optional[float] = None
 
 
 # ---------------------------------------------------------------------------
@@ -61,6 +64,16 @@ def _ts_to_date(ts) -> Optional[date]:
         return None
     if hasattr(ts, "date"):
         return ts.date()
+    return None
+
+
+def _ts_to_datetime(ts) -> Optional[datetime]:
+    if ts is None:
+        return None
+    if hasattr(ts, "to_pydatetime"):
+        return ts.to_pydatetime()
+    if isinstance(ts, datetime):
+        return ts
     return None
 
 
@@ -96,24 +109,31 @@ def _detect_trend_break(df: pd.DataFrame, config: GerchikConfig) -> list[Level]:
     lows = df["low"].to_numpy()
 
     for i in range(3, len(df)):
+        bcu_idx = i - 2
         # up, up, down, down -> top
         if ups[i - 3] and ups[i - 2] and not ups[i - 1] and not ups[i]:
             out.append(
                 Level(
-                    price=float(highs[i - 2]),
+                    price=float(highs[bcu_idx]),
                     type=LevelType.TREND_BREAK,
                     base_score=config.score_trend_break,
-                    created_date=_ts_to_date(df.index[i - 2]),
+                    created_date=_ts_to_date(df.index[bcu_idx]),
+                    bcu_bar_index=bcu_idx,
+                    bcu_datetime=_ts_to_datetime(df.index[bcu_idx]),
+                    bcu_range=float(highs[bcu_idx] - lows[bcu_idx]),
                 )
             )
         # down, down, up, up -> bottom
         elif not ups[i - 3] and not ups[i - 2] and ups[i - 1] and ups[i]:
             out.append(
                 Level(
-                    price=float(lows[i - 2]),
+                    price=float(lows[bcu_idx]),
                     type=LevelType.TREND_BREAK,
                     base_score=config.score_trend_break,
-                    created_date=_ts_to_date(df.index[i - 2]),
+                    created_date=_ts_to_date(df.index[bcu_idx]),
+                    bcu_bar_index=bcu_idx,
+                    bcu_datetime=_ts_to_datetime(df.index[bcu_idx]),
+                    bcu_range=float(highs[bcu_idx] - lows[bcu_idx]),
                 )
             )
     return out
@@ -159,6 +179,9 @@ def _detect_mirror(
                         price=(low_p + high_p) / 2.0,
                         type=LevelType.MIRROR,
                         base_score=config.score_mirror,
+                        bcu_bar_index=i_low,
+                        bcu_datetime=_ts_to_datetime(df.index[i_low]),
+                        bcu_range=float(highs[i_low] - lows[i_low]),
                     )
                 )
     return out
@@ -186,22 +209,29 @@ def _detect_limit_player(
             continue
         seen.add(key)
 
+        first_touch_idx: Optional[int] = None
         touches = 0
         for i in range(n):
-            if side == "high":
-                if abs(highs[i] - price) / max(price, 1e-9) < tol:
-                    touches += 1
-            else:
-                if abs(lows[i] - price) / max(price, 1e-9) < tol:
-                    touches += 1
+            hit = (
+                abs(highs[i] - price) / max(price, 1e-9) < tol
+                if side == "high"
+                else abs(lows[i] - price) / max(price, 1e-9) < tol
+            )
+            if hit:
+                touches += 1
+                if first_touch_idx is None:
+                    first_touch_idx = i
 
-        if touches >= config.touches_for_limit_player:
+        if touches >= config.touches_for_limit_player and first_touch_idx is not None:
             out.append(
                 Level(
                     price=price,
                     type=LevelType.LIMIT_PLAYER,
                     base_score=config.score_limit_player,
                     touches=touches,
+                    bcu_bar_index=first_touch_idx,
+                    bcu_datetime=_ts_to_datetime(df.index[first_touch_idx]),
+                    bcu_range=float(highs[first_touch_idx] - lows[first_touch_idx]),
                 )
             )
     return out
@@ -229,6 +259,9 @@ def _detect_historical(
                         price=(highs[i] + highs[j]) / 2.0,
                         type=LevelType.HISTORICAL,
                         base_score=config.score_historical,
+                        bcu_bar_index=i,
+                        bcu_datetime=_ts_to_datetime(df.index[i]),
+                        bcu_range=float(highs[i] - lows[i]),
                     )
                 )
             if abs(lows[i] - lows[j]) / max(lows[i], 1e-9) < tol:
@@ -267,6 +300,9 @@ def _detect_paranormal_bar(
                 type=LevelType.PARANORMAL_BAR,
                 base_score=config.score_paranormal_bar,
                 created_date=_ts_to_date(df.index[i]),
+                bcu_bar_index=i,
+                bcu_datetime=_ts_to_datetime(df.index[i]),
+                bcu_range=float(ranges[i]),
             )
         )
     return out
@@ -296,6 +332,9 @@ def _detect_consolidation(
                     type=LevelType.CONSOLIDATION,
                     base_score=config.score_consolidation,
                     created_date=_ts_to_date(df.index[i - 1]),
+                    bcu_bar_index=i - 1,
+                    bcu_datetime=_ts_to_datetime(df.index[i - 1]),
+                    bcu_range=float(ranges[i - 1]),
                 )
             )
     return out
@@ -324,12 +363,16 @@ def _detect_air(
             continue
         # Outer extreme of the first bar
         price = float(df["high"].iloc[i - 1]) if prev_up else float(df["low"].iloc[i - 1])
+        bcu_idx = i - 1
         out.append(
             Level(
                 price=price,
                 type=LevelType.AIR,
                 base_score=config.score_air,
-                created_date=_ts_to_date(df.index[i - 1]),
+                created_date=_ts_to_date(df.index[bcu_idx]),
+                bcu_bar_index=bcu_idx,
+                bcu_datetime=_ts_to_datetime(df.index[bcu_idx]),
+                bcu_range=float(ranges[bcu_idx]),
             )
         )
     return out
@@ -355,6 +398,9 @@ def _detect_gap(
                     price=float(lows[i]),
                     type=LevelType.GAP,
                     base_score=config.score_air,
+                    bcu_bar_index=i,
+                    bcu_datetime=_ts_to_datetime(df.index[i]),
+                    bcu_range=float(highs[i] - lows[i]),
                 )
             )
             out.append(

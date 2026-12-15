@@ -39,6 +39,8 @@ Direction = Literal["LONG", "SHORT"]
 class RejectionPattern(BaseModel):
     """Detected БСУ pattern with full entry/stop/tp context."""
 
+    bcu_bar_index: int | None = None
+    bcu_range: float | None = None
     bpu1_index: int
     bpu2_index: int
     bpu1_datetime: str | None = None
@@ -135,11 +137,7 @@ def _is_bpu2(
             and high <= bpu1_high * (1.0 + plane_tolerance)
         )
     # LONG mirror
-    return (
-        low >= level - eps
-        and low <= level + luff
-        and low >= bpu1_low * (1.0 - plane_tolerance)
-    )
+    return low >= level - eps and low <= level + luff and low >= bpu1_low * (1.0 - plane_tolerance)
 
 
 # ---------------------------------------------------------------------------
@@ -153,6 +151,8 @@ def find_rejection_pattern(
     direction: Direction,
     all_levels: list[float],
     config: GerchikConfig,
+    bcu_bar_index: int | None = None,
+    bcu_range: float | None = None,
 ) -> RejectionPattern | None:
     """Scan M5 bars for the LAST (closest to now) БСУ pattern.
 
@@ -165,8 +165,13 @@ def find_rejection_pattern(
     if m5_bars is None or len(m5_bars) < 2:
         return None
 
+    if config.require_bcu and bcu_bar_index is None:
+        logger.debug(f"rejection skipped: no bcu for level {level}")
+        return None
+
     df = _normalize_m5(m5_bars)
     tolerance = _compute_tolerance(level, config)
+
     stop_size = level * config.stop_loss_pct
     luff = stop_size * config.luff_ratio
 
@@ -211,9 +216,7 @@ def find_rejection_pattern(
         # Take profit.
         tp_distance = config.min_rr * stop_size
         commission = (
-            entry * config.commission_rate * 2.0
-            if config.include_commission_in_tp
-            else 0.0
+            entry * config.commission_rate * 2.0 if config.include_commission_in_tp else 0.0
         )
 
         if not room_ok:
@@ -241,6 +244,8 @@ def find_rejection_pattern(
             next_level=next_level,
             room_to_move=room_to_move,
             rejection_reason=reason,
+            bcu_bar_index=bcu_bar_index,
+            bcu_range=bcu_range,
         )
 
     return None
