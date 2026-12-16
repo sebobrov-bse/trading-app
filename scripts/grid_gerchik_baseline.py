@@ -131,7 +131,7 @@ def _run_one(
         result = run_backtest(request)
         elapsed = time.time() - t0
 
-        return {
+        row = {
             "status": "ok",
             "backtest_id": result.id,
             "ticker": ticker,
@@ -150,6 +150,13 @@ def _run_one(
             "avg_loss": result.avg_loss,
             "elapsed_s": round(elapsed, 1),
         }
+
+        # Diagnostics: разворачиваем counters в колонки c_<name>.
+        counters = getattr(result, "counters", None) or {}
+        for k, v in counters.items():
+            row[f"c_{k}"] = v
+
+        return row
     except Exception as exc:
         logger.error(
             "FAIL %s %s TF=%s: %s: %s",
@@ -231,7 +238,7 @@ def _print_summary(df: pd.DataFrame) -> None:
     )
     print("-" * 75)
     for _, r in ok.iterrows():
-        mark = "✓" if r["is_meaningful"] else "✗"
+        mark = "OK" if r["is_meaningful"] else "  "
         pf = f"{r['profit_factor']:.2f}" if pd.notna(r["profit_factor"]) else "—"
         print(
             f"{r['pattern']:<14} {r['ticker']:<6} {int(r['timeframe']):>4} "
@@ -364,7 +371,9 @@ def main() -> None:
         "elapsed_s",
         "error",
     ]
-    df = df[[c for c in base_cols if c in df.columns]]
+    counter_cols = sorted([c for c in df.columns if c.startswith("c_")])
+    ordered = [c for c in base_cols if c in df.columns] + counter_cols
+    df = df[ordered]
 
     # Add run timestamp.
     df["run_timestamp"] = datetime.now().isoformat(timespec="seconds")
