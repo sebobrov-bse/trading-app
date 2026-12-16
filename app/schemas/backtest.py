@@ -83,6 +83,11 @@ class BacktestResult(BaseModel):
     max_consecutive_losses: int = 0
     skipped_by_atr: int = 0
     skipped_by_daily_limit: int = 0
+    skipped_by_atr: int = 0
+    skipped_by_daily_limit: int = 0
+    # Diagnostics: funnel counters from the strategy (rejection/breakout/false_breakout).
+    # None for SMA / Levin / builtins.
+    counters: dict[str, int] | None = None
 
 
 class BacktestHistoryItem(BaseModel):

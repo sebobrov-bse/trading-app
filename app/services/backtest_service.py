@@ -518,6 +518,10 @@ def run_backtest(request: BacktestRequest) -> BacktestResult:
 
     strat = results[0]
 
+    # Diagnostics: funnel counters (only strategies that keep them).
+    counters_raw = getattr(strat, "counters", None)
+    counters: dict[str, int] | None = dict(counters_raw) if isinstance(counters_raw, dict) else None
+
     # Layer 2: if position is still open at run end (close-order rejected/
     # not filled/_closing stuck), exclude unrealized P&L from final_value.
     # Otherwise bt.pnl includes mark-to-market of an OPEN position while
@@ -611,6 +615,7 @@ def run_backtest(request: BacktestRequest) -> BacktestResult:
         max_consecutive_losses=risk_stats.get("max_consecutive_losses", 0),
         skipped_by_atr=risk_stats.get("skipped_by_atr", 0),
         skipped_by_daily_limit=risk_stats.get("skipped_by_daily_limit", 0),
+        counters=counters,
     )
 
     # Persist the run to DB and attach its id.

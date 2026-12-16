@@ -99,7 +99,7 @@ class GerchikConfig(BaseModel):
     # ---- Stop / luff / R:R ----
     stop_loss_pct: float = Field(default=0.002, gt=0, lt=0.05)
     luff_ratio: float = Field(default=0.20, gt=0, lt=1.0)
-    min_rr: float = Field(default=3.0, ge=1.0, le=10.0)
+    min_rr: float = Field(default=5.0, ge=1.0, le=10.0)
     room_to_move_multiplier: float = Field(default=4.0, ge=1.0, le=10.0)
 
     # ---- M1 timing (rejection) ----
