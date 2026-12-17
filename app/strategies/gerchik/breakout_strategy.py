@@ -313,6 +313,18 @@ class GerchikBreakout(BaseStrategy):
                 self._cooldown_until = m5_dt + timedelta(minutes=30)
                 return
 
+        # NEW: Cancel if session_end passed — setup cannot trigger after.
+        session_end = (
+            self.cfg.session_end_evening
+            if self.cfg.use_evening_session
+            else self.cfg.session_end_main
+        )
+        end_h, end_m = map(int, session_end.split(":"))
+        if (m5_dt.hour, m5_dt.minute) >= (end_h, end_m):
+            self.log(f"CANCEL session_end {setup.direction} level={setup.level:.2f}")
+            self.active_setup = None
+            return
+
         # Skip trigger check on the detection bar itself.
         # Order goes live "from next M5".
         if self.setup_bars_since_detect < 1:

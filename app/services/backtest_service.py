@@ -123,6 +123,7 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             "room_to_move_multiplier",
             "stop_loss_pct",
             "luff_ratio",
+            "session_end_main",
         )
         overrides: dict = {}
         for key in config_keys:
@@ -161,6 +162,7 @@ def _validate_params(strategy_name: str, params: dict[str, Any]) -> dict[str, An
             "breakout_max_wait_bars",
             "breakout_cancel_distance",
             "breakout_strong_move_atr",
+            "session_end_main",
         )
         overrides: dict = {}
         for key in config_keys:
